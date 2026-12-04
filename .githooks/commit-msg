@@ -1,0 +1,34 @@
+#!/bin/sh
+# 커밋 메시지 형식 검사: type: verb object (영어 소문자 헤더 한 줄)
+# 예) docs: write trailing-dot-file-name / feat: add toc / fix: change email and github
+
+msg_file="$1"
+header=$(grep -v '^#' "$msg_file" | sed -n '1p')
+
+case "$header" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+
+fail() {
+  echo "commit-msg: $1" >&2
+  echo "  형식: <type>: <verb> <object>  (영어, 소문자 동사, 헤더 한 줄)" >&2
+  echo "  type: docs | feat | fix | chore | style | refactor" >&2
+  echo "  글 작업(docs) 동사: write(새 글) | update(수정) | publish(공개 전환) | unpublish | add | remove" >&2
+  echo "  예) docs: write trailing-dot-file-name" >&2
+  echo "  본문, 트레일러(Co-Authored-By 등)는 쓰지 않음" >&2
+  echo "  받은 헤더: $header" >&2
+  exit 1
+}
+
+echo "$header" | grep -Eq '^(docs|feat|fix|chore|style|refactor)(\([a-z0-9-]+\))?: [a-z]+( .+)?$' \
+  || fail "헤더 형식이 맞지 않습니다."
+
+echo "$header" | LC_ALL=C grep -q '[^ -~]' && fail "헤더에는 영어(ASCII)만 씁니다."
+
+[ ${#header} -le 72 ] || fail "헤더가 72자를 넘습니다."
+
+# 2행부터: 빈 줄 외에는 허용하지 않음(Co-Authored-By 같은 트레일러 포함)
+body=$(grep -v '^#' "$msg_file" | sed -n '2,$p' | grep -v '^[[:space:]]*$')
+[ -z "$body" ] || fail "본문과 트레일러(Co-Authored-By 등)는 쓰지 않습니다."
+
+exit 0
